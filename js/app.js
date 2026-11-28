@@ -3313,6 +3313,7 @@ if ('serviceWorker' in navigator) {
 // O browser só mostra o seu próprio prompt de instalação em certas condições (e no iOS nunca),
 // por isso avisamos nós: banner fixo no topo, fora do browser já instalado como app.
 const INSTALL_DISMISSED_KEY = 'pt_install_dismissed';
+const INSTALL_RETRY_MS = 15 * 60 * 1000; // se a pessoa ignorar, volta a aparecer 15 min depois
 let deferredInstallPrompt = null;
 const isStandaloneApp = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOSDevice = () => /iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -3320,7 +3321,11 @@ const isMobileDevice = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgen
 
 function showInstallBanner() {
   if (isStandaloneApp() || !isMobileDevice() || $('install-banner')) return;
-  try { if (localStorage.getItem(INSTALL_DISMISSED_KEY)) return; } catch { /* ignora */ }
+  try {
+    const last = Number(localStorage.getItem(INSTALL_DISMISSED_KEY) || 0);
+    const wait = INSTALL_RETRY_MS - (Date.now() - last);
+    if (last && wait > 0) { setTimeout(showInstallBanner, wait); return; }
+  } catch { /* ignora */ }
   const el = document.createElement('div');
   el.id = 'install-banner';
   el.className = 'install-banner rise';
@@ -3328,7 +3333,11 @@ function showInstallBanner() {
     <button type="button" class="ib-btn" id="ib-action">Instalar</button>
     <button type="button" class="ib-close" id="ib-close" aria-label="Fechar">${icon('x', 15)}</button>`;
   document.body.prepend(el);
-  const dismiss = () => { el.remove(); try { localStorage.setItem(INSTALL_DISMISSED_KEY, '1'); } catch { /* ignora */ } };
+  const dismiss = () => {
+    el.remove();
+    try { localStorage.setItem(INSTALL_DISMISSED_KEY, String(Date.now())); } catch { /* ignora */ }
+    setTimeout(showInstallBanner, INSTALL_RETRY_MS);
+  };
   $('ib-close').addEventListener('click', dismiss);
   $('ib-action').addEventListener('click', async () => {
     if (deferredInstallPrompt) {
@@ -3349,7 +3358,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
   showInstallBanner();
 });
 window.addEventListener('appinstalled', () => {
-  try { localStorage.setItem(INSTALL_DISMISSED_KEY, '1'); } catch { /* ignora */ }
+  try { localStorage.removeItem(INSTALL_DISMISSED_KEY); } catch { /* ignora */ }
   const el = $('install-banner');
   if (el) el.remove();
 });
