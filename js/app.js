@@ -2165,17 +2165,8 @@ function startWelcome(mode = 'edit') {
 // ---------- Perfil ----------
 const profileOf = () => state.data.profile || {};
 const displayName = () => profileOf().first_name || state.user.name;
-// "@" do perfil: nome + dia de nascimento + apelido, tudo junto e em minúsculas (ex.: @mariana21rodrigues).
-// Sem nome/apelido/data de nascimento preenchidos, mostra o identificador da conta.
-function userHandle() {
-  const p = profileOf();
-  const slug = (s) => (s || '').toString().trim().toLowerCase()
-    .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
-  const first = slug(p.first_name);
-  const last = slug(p.last_name);
-  const day = p.birth ? p.birth.slice(8, 10) : '';
-  return first && last && day ? `${first}${day}${last}` : state.user.id;
-}
+// "@" do perfil: é sempre o nome de utilizador escolhido ao criar a conta, nunca muda com nome/apelido/data de nascimento.
+const userHandle = () => state.user.id;
 // Objetivo escolhido pela pessoa no perfil; se não escolheu, o da conta. Define as sugestões de alimentação, as mensagens
 // e a forma de treinar (repetições, descanso e cardio). Os músculos e o cardio vêm das escolhas das boas-vindas.
 const focusOf = () => { const o = profileOf().objective; return o && FOCUS[o] ? o : state.user.focus; };
@@ -3311,8 +3302,54 @@ addEventListener('pointermove', (e) => {
     // só termina a sessão se a palavra-passe deixou de servir; sem internet mantém-na para a próxima vez
     if (e && ['invalid_pin', 'not_configured', 'locked'].includes(e.code)) logout();
   }
+  setTimeout(showInstallBanner, 1000);
 })();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
+
+// ---------- instalar como app ----------
+// O browser só mostra o seu próprio prompt de instalação em certas condições (e no iOS nunca),
+// por isso avisamos nós: banner fixo no topo, fora do browser já instalado como app.
+const INSTALL_DISMISSED_KEY = 'pt_install_dismissed';
+let deferredInstallPrompt = null;
+const isStandaloneApp = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOSDevice = () => /iPhone|iPad|iPod/i.test(navigator.userAgent);
+const isMobileDevice = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+function showInstallBanner() {
+  if (isStandaloneApp() || !isMobileDevice() || $('install-banner')) return;
+  try { if (localStorage.getItem(INSTALL_DISMISSED_KEY)) return; } catch { /* ignora */ }
+  const el = document.createElement('div');
+  el.id = 'install-banner';
+  el.className = 'install-banner rise';
+  el.innerHTML = `<span class="ib-text"><b>Hey, sweetie!</b> Instala a app no teu telemóvel!</span>
+    <button type="button" class="ib-btn" id="ib-action">Instalar</button>
+    <button type="button" class="ib-close" id="ib-close" aria-label="Fechar">${icon('x', 15)}</button>`;
+  document.body.prepend(el);
+  const dismiss = () => { el.remove(); try { localStorage.setItem(INSTALL_DISMISSED_KEY, '1'); } catch { /* ignora */ } };
+  $('ib-close').addEventListener('click', dismiss);
+  $('ib-action').addEventListener('click', async () => {
+    if (deferredInstallPrompt) {
+      dismiss();
+      try { await deferredInstallPrompt.prompt(); } catch { /* ignora */ }
+      deferredInstallPrompt = null;
+    } else {
+      toast(isIOSDevice()
+        ? 'Toca no ícone de Partilhar e depois em "Adicionar ao Ecrã Principal".'
+        : 'Abre o menu do browser e escolhe "Instalar app" ou "Adicionar ao ecrã principal".');
+    }
+  });
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  showInstallBanner();
+});
+window.addEventListener('appinstalled', () => {
+  try { localStorage.setItem(INSTALL_DISMISSED_KEY, '1'); } catch { /* ignora */ }
+  const el = $('install-banner');
+  if (el) el.remove();
+});
