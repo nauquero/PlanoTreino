@@ -3292,6 +3292,7 @@ addEventListener('pointermove', (e) => {
 
 (async function init() {
   showLogin();
+  if (new URLSearchParams(location.search).get('admin')) { showAdminStats(); return; }
   const invite = new URLSearchParams(location.search).get('convite');
   if (invite) showRegister(invite);
   // mantém a sessão ao recarregar a página (só enquanto o separador estiver aberto)
@@ -3361,4 +3362,70 @@ window.addEventListener('appinstalled', () => {
   try { localStorage.removeItem(INSTALL_DISMISSED_KEY); } catch { /* ignora */ }
   const el = $('install-banner');
   if (el) el.remove();
+  fetch('https://abacus.jasoncameron.dev/hit/nijb-planotreino/installs').catch(() => { /* ignora */ });
 });
+
+// ---------- estatísticas (acesso reservado) ----------
+// Só aparece com ?admin=1 na URL. Pede uma chave (definida no Supabase,
+// supabase/estatisticas-admin.sql) e mostra números agregados de todas as contas.
+function summarizeNums(arr) {
+  const nums = (arr || []).filter((n) => typeof n === 'number' && !Number.isNaN(n));
+  if (!nums.length) return null;
+  const avg = nums.reduce((a, b) => a + b, 0) / nums.length;
+  return { count: nums.length, avg, min: Math.min(...nums), max: Math.max(...nums) };
+}
+
+function showAdminStats() {
+  splashEl.classList.add('pin-mode');
+  splashInner.innerHTML = `<form class="login-box rise" id="admin-form" novalidate>
+    <div class="login-title">Estatísticas</div>
+    <div class="login-sub">Acesso reservado</div>
+    <label class="lf"><span>${icon('lock', 15)}Chave de acesso</span>
+      <input id="admin-key" type="password" autocomplete="off" placeholder="••••"></label>
+    <div class="pin-error" id="admin-error" role="alert"></div>
+    <button class="save-btn" id="admin-submit" type="submit">Ver estatísticas</button>
+    <button type="button" class="link-btn rg-login" id="admin-back">Voltar ao login</button>
+  </form>`;
+  $('admin-back').addEventListener('click', showLogin);
+  $('admin-key').focus();
+  $('admin-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const key = $('admin-key').value;
+    const err = $('admin-error');
+    const btn = $('admin-submit');
+    btn.disabled = true;
+    err.textContent = 'A carregar…';
+    try {
+      const out = await api.adminStats(key);
+      let installs = null;
+      try {
+        const r = await fetch('https://abacus.jasoncameron.dev/get/nijb-planotreino/installs');
+        if (r.ok) installs = (await r.json()).value;
+      } catch { /* ignora */ }
+      renderAdminStats(out, installs);
+    } catch (ex) {
+      err.textContent = errorMessage(ex.code);
+      btn.disabled = false;
+    }
+  });
+}
+
+function renderAdminStats(out, installs) {
+  const line = (label, s, unit) => `<div class="best-line"><span>${esc(label)}</span>
+    <b>${s ? `${ptNum(s.avg, 1)} ${unit} <em>(${ptNum(s.min, 1)}–${ptNum(s.max, 1)} ${unit}, n=${s.count})</em>` : 'sem dados'}</b></div>`;
+  const counts = (obj) => Object.entries(obj || {}).map(([k, v]) => `<div class="best-line"><span>${esc(k)}</span><b>${v}</b></div>`).join('') || '<p class="footnote">Sem dados.</p>';
+  splashInner.innerHTML = `<div class="login-box rise">
+    <div class="login-title">Estatísticas</div>
+    <div class="best-line"><span>Total de contas</span><b>${out.total_profiles ?? 0}</b></div>
+    <div class="best-line"><span>Instalações da app (PWA)</span><b>${installs ?? '—'}</b></div>
+    ${line('Idade média', summarizeNums(out.ages), 'anos')}
+    ${line('Peso médio', summarizeNums(out.weights), 'kg')}
+    ${line('Altura média', summarizeNums(out.heights), 'cm')}
+    <p class="footnote" style="margin-top:14px"><b>Género</b></p>
+    ${counts(out.genders)}
+    <p class="footnote" style="margin-top:14px"><b>Objetivo</b></p>
+    ${counts(out.focus)}
+    <button type="button" class="link-btn rg-login" id="admin-back2">Voltar ao login</button>
+  </div>`;
+  $('admin-back2').addEventListener('click', showLogin);
+}

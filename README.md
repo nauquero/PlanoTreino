@@ -43,6 +43,12 @@ O login é por **nome de utilizador + palavra-passe** (o utilizador não disting
 ### Criar conta própria (com código de convite)
 Quem recebe um convite cria a sua conta sozinha, em 3 passos (conta, sobre ela, objetivo e medidas). Para ativar corre `supabase/atualizar-conta-propria.sql` no SQL Editor e depois cria um código de convite com a linha de exemplo que está no fim desse ficheiro (`insert into public.invite_codes ...`). O link para enviar às pessoas é `https://nauquero.github.io/PlanoTreino/?convite=O-TEU-CODIGO`: a app abre no registo com o código já preenchido. Cada código tem um número máximo de contas e pode ser desativado.
 
+### Estatísticas (acesso reservado)
+Para veres quantas contas existem e números agregados (idade média, peso médio, altura média, género e objetivo) de todas as pessoas, corre `supabase/estatisticas-admin.sql` no SQL Editor e depois define a tua chave de acesso (instruções no topo do ficheiro; não a guardes no GitHub). Acede em `https://nauquero.github.io/PlanoTreino/?admin=1` e introduz essa chave — não é o PIN de nenhuma conta, é só teu. A página também mostra o contador de instalações da PWA (ver abaixo); os números são sempre agregados, nunca por pessoa.
+
+### Contador de instalações
+Sempre que alguém instala a app no telemóvel (evento `appinstalled`, só em Android/Chrome — o iOS não dispara este evento), a app soma 1 num contador público e anónimo em `abacus.jasoncameron.dev`. Não identifica quem instalou, só o número total. Consultável na página de Estatísticas acima.
+
 ### Objetivo e temporizador
 No Perfil cada pessoa escolhe o objetivo (hipertrofia, perda de gordura + hipertrofia, emagrecer com saúde, saúde e bem-estar), que ajusta a alimentação e as mensagens; o plano de treino base é igual para todas. O temporizador de descanso mostra a contagem numa notificação multimédia enquanto a app está em segundo plano e toca um alarme no fim (depende do telemóvel e do navegador).
 

@@ -60,7 +60,8 @@ const remote = {
   setProfile: (profile, pin, data) => rpc('set_profile', { p_profile: profile, p_pin: pin, p_data: data }),
   addCustomExercise: (profile, pin, entry) => rpc('add_custom_exercise', { p_profile: profile, p_pin: pin, p_entry: entry }),
   deleteCustomExercise: (profile, pin, id) => rpc('delete_custom_exercise', { p_profile: profile, p_pin: pin, p_id: id }),
-  setGoal: (profile, pin, month, days) => rpc('set_goal', { p_profile: profile, p_pin: pin, p_month: month, p_days: days })
+  setGoal: (profile, pin, month, days) => rpc('set_goal', { p_profile: profile, p_pin: pin, p_month: month, p_days: days }),
+  adminStats: (key) => rpc('admin_stats', { p_key: key })
 };
 
 // ---------- Modo demo (localStorage) ----------
@@ -239,6 +240,35 @@ const demo = {
     d.custom_exercises = d.custom_exercises.filter((c) => c.id !== id);
     demoSave(profile, d);
     return { ok: true };
+  },
+  async adminStats() {
+    // Modo demo: só há os perfis guardados neste telemóvel, sem chave de acesso.
+    const ages = [];
+    const weights = [];
+    const heights = [];
+    const genders = {};
+    const focus = {};
+    let total = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith('plano-treino-demo-')) continue;
+      total++;
+      let d = null;
+      try { d = JSON.parse(localStorage.getItem(key)); } catch { continue; }
+      const p = d.profile || {};
+      if (p.birth) {
+        const [by, bm, bd] = String(p.birth).split('-').map(Number);
+        const t = new Date();
+        let age = t.getFullYear() - by;
+        if (t.getMonth() + 1 < bm || (t.getMonth() + 1 === bm && t.getDate() < bd)) age--;
+        if (age >= 0) ages.push(age);
+      }
+      if (p.height_cm) heights.push(Number(p.height_cm));
+      if (p.gender) genders[p.gender] = (genders[p.gender] || 0) + 1;
+      const last = d.measurements && d.measurements.length ? d.measurements[d.measurements.length - 1] : null;
+      if (last && last.weight != null) weights.push(Number(last.weight));
+    }
+    return { ok: true, total_profiles: total, ages, weights, heights, genders, focus };
   }
 };
 
