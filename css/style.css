@@ -1025,6 +1025,9 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover { background:rgba(24
 .rc-op-kicker { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--pinkDark); margin-bottom:4px; }
 .rc-op-text p { margin:0 0 6px; font-size:13px; line-height:1.5; }
 .rc-op-text p:last-child { margin-bottom:0; }
+.rc-share { display:block; width:100%; margin:14px 0 2px; padding:12px 16px; border-radius:16px; border:1.5px dashed var(--pinkDark); background:rgba(255,255,255,.7); color:var(--pinkDeep); font:inherit; font-weight:600; font-size:13px; cursor:pointer; animation:rise .5s var(--ease) both; animation-delay:calc(var(--n) * 90ms + 150ms); transition:transform .15s var(--ease); }
+.rc-share:active { transform:scale(.97); }
+.rc-share:disabled { opacity:.6; cursor:progress; }
 .rc-months { list-style:none; padding:0; margin:14px 0 0; display:grid; gap:4px; text-align:left; }
 .rc-mrow { display:grid; grid-template-columns:30px 34px 1fr 26px 20px; align-items:center; gap:8px; background:rgba(255,255,255,.7); border-radius:12px; padding:3px 8px; animation:rise .4s var(--ease) both; animation-delay:calc(var(--n) * 45ms + 120ms); }
 .rc-mrow img { width:30px; height:30px; object-fit:contain; }
@@ -1046,5 +1049,5 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover { background:rgba(24
 .recap-btn b { font-size:14px; }
 .recap-btn small { font-size:12px; color:var(--soft); }
 .recap-btn svg { color:var(--pinkDark); flex-shrink:0; }
-@media (prefers-reduced-motion: reduce) { .rc-tile, .rc-opinion, .rc-mrow, .rc-bar i, .recap-btn { animation:none; } }
+@media (prefers-reduced-motion: reduce) { .rc-tile, .rc-opinion, .rc-share, .rc-mrow, .rc-bar i, .recap-btn { animation:none; } }
 .rc .bi-img-wrap { width:150px; height:150px; }

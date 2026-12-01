@@ -10,12 +10,13 @@ import { icon } from './icons.js';
 import { burst, sparkle, trail, haptic, pop, popSuccess, popDone, isMuted, setMuted } from './fx.js';
 import { summarize, buildStory, rowsOfLog, bestSet, bestHold, MONTH_NAMES } from './progress.js';
 import { createTimer } from './timer.js';
+import { drawShareCard, shareCanvas } from './share-card.js';
 import { restBgInit, restBgUpdate, restBgDone, restBgStop } from './rest-bg.js';
 import { MUSCLES, MUSCLE_LABEL, OBJECTIVES, OBJECTIVE_KEYS, OBJECTIVE_PLAN, planOf, quoteOf, greetingOf, cardioLabel, sportLabel } from './plan.js';
 import { openWelcome, WELCOME_PAGES, EDIT_PAGES, OBJECTIVE_PAGES } from './welcome.js';
 import { GENDERS, STATUSES, PHASES as CYCLE_PHASES, cycleDayInfo, lateDays, nextPeriod, pregnancyInfo, ageOf, diffDays } from './cycle.js';
 import { computeSeeds, challengeProgress, moodSeeds, SEED_GUIDE } from './gamify.js';
-import { buttyMonth, buttyMonthImg, buttyDayImg, buttyMonthHero, buttyMonthFace, isBirthday, BIRTHDAY_LINES } from './butty-months.js';
+import { BUTTY_MONTHS, buttyMonth, buttyMonthImg, buttyDayImg, buttyMonthHero, buttyMonthFace, isBirthday, BIRTHDAY_LINES } from './butty-months.js';
 import { monthRecap, buttyMonthOpinion, recapFace, yearRecap, yearHighlights, buttyYearOpinion, dueMonthRecap, dueYearRecap, monthName } from './recap.js';
 
 // ---------- estado ----------
@@ -1836,8 +1837,9 @@ function suggestToday() {
 // ---------- Butty: apresentação interativa (conta nova) ----------
 // ---------- Novidades (aparece uma vez a cada pessoa depois de uma atualização) ----------
 // Para anunciar uma atualização nova: muda NEWS_VERSION e a lista NEWS.
-const NEWS_VERSION = '2026-11-butty-resumos';
+const NEWS_VERSION = '2026-12-resumo-imagem';
 const NEWS = [
+  { em: '📸', title: 'Partilha o teu mês', text: 'No resumo do fim do mês há agora um botão para guardar uma imagem com as tuas conquistas (treinos, sequências, recordes e a frase da Butty), pronta a enviar às amigas ou pôr nas stories.' },
   { em: '🍂', title: 'A Butty muda todos os meses', text: 'Agora a Butty veste-se a rigor conforme o mês, com desenhos novos todos os dias: outono em novembro, Natal em dezembro, inverno em janeiro e muito amor em fevereiro.' },
   { em: '📅', title: 'Resumo do mês', text: 'No fim de cada mês, a Butty mostra-te o que treinaste (treinos, recordes, sequências, sono e água) e dá a opinião dela.' },
   { em: '🎆', title: 'Resumo do ano', text: 'No fim do ano há um resumo especial, mês a mês, com os teus pontos altos. Podes rever os resumos na aba Progresso.' },
@@ -1962,6 +1964,7 @@ function openMonthRecap(key, onFinish, { then } = {}) {
   if (r.sleepNights) facts.push(['🌙', 'Sono', `${ptNum(r.sleepAvg, 1)} h por noite, em média`]);
   if (r.restDays) facts.push(['🛋️', 'Descanso', `${r.restDays} ${r.restDays === 1 ? 'dia' : 'dias'} de descanso marcados`]);
   const face = r.level === 'goal' || r.level === 'great' ? buttyMonthHero(r.monthIdx, 'face-laugh') : buttyMonthFace(r.monthIdx, recapFace(r.level));
+  const opinion = buttyMonthOpinion(r);
   const buttons = then
     ? [{ id: 'rc-next', label: 'Ver o meu ano ✨', primary: true, then }, { id: 'rc-ok', label: 'Fechar' }]
     : [{ id: 'rc-ok', label: 'Bora para o próximo mês!', primary: true }];
@@ -1973,10 +1976,53 @@ function openMonthRecap(key, onFinish, { then } = {}) {
       <p class="wl-sub">${r.sessions ? `Fizeste <b>${r.sessions}</b> ${r.sessions === 1 ? 'treino' : 'treinos'} em ${r.days} dias. Vê o que a Butty apontou:` : 'A Butty fez as contas do teu mês:'}</p>
       <div class="rc-grid">${tiles.join('')}</div>
       ${facts.length ? `<ul class="news-list rc-facts">${facts.map(([em, t, v], i) => `<li style="--n:${i + 4}"><span class="news-em" aria-hidden="true">${em}</span><div><b>${esc(t)}</b><p>${esc(v)}</p></div></li>`).join('')}</ul>` : ''}
-      ${opinionHtml(buttyMonthOpinion(r), face)}
+      ${opinionHtml(opinion, face)}
+      <button type="button" class="rc-share" id="rc-share" style="--n:8">📸 Guardar imagem para partilhar</button>
     </div>`,
-    onOpen: () => { if (r.goalHit || r.level === 'great') { const w = $('welcome').querySelector('.bi-img-wrap'); if (w) { const b = w.getBoundingClientRect(); burst(b.left + b.width / 2, b.top + b.height / 2, 40); popSuccess(); } } }
+    onOpen: (root) => {
+      root.querySelector('#rc-share')?.addEventListener('click', (e) => shareMonthRecap(e.currentTarget, r, key, opinion));
+      if (r.goalHit || r.level === 'great') { const w = $('welcome').querySelector('.bi-img-wrap'); if (w) { const b = w.getBoundingClientRect(); burst(b.left + b.width / 2, b.top + b.height / 2, 40); popSuccess(); } }
+    }
   });
+}
+
+// Imagem com as principais conquistas do mês, para partilhar com amigos.
+async function shareMonthRecap(btn, r, key, opinion) {
+  if (btn.disabled) return;
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'A preparar a imagem…';
+  try {
+    const name = monthName(key);
+    const theme = BUTTY_MONTHS[r.monthIdx];
+    const tiles = [{ em: '🗓️', value: r.goal ? `${r.sessions}/${r.goal}` : r.sessions, label: r.goal ? (r.goalHit ? 'treinos · meta cumprida!' : 'treinos da meta') : (r.sessions === 1 ? 'treino' : 'treinos') }];
+    if (r.longestRun >= 2) tiles.push({ em: '🔥', value: r.longestRun, label: 'dias seguidos a treinar' });
+    if (r.prs > 0) tiles.push({ em: '🏋️', value: r.prs, label: r.prs === 1 ? 'recorde de carga' : 'recordes de carga' });
+    if (r.perfect > 0) tiles.push({ em: '✨', value: r.perfect, label: r.perfect === 1 ? 'dia em pleno' : 'dias em pleno' });
+    if (r.volume > 0) tiles.push({ em: '⚖️', value: kgText(r.volume), label: 'levantados' });
+    if (r.minutes > 0) tiles.push({ em: '⏱️', value: r.minutes, label: 'min de cardio e desporto' });
+    if (r.waterDays > 0) tiles.push({ em: '💧', value: r.waterDays, label: r.waterDays === 1 ? 'dia com a água em dia' : 'dias com a água em dia' });
+    if (r.sleepNights) tiles.push({ em: '🌙', value: `${ptNum(r.sleepAvg, 1)} h`, label: 'de sono por noite' });
+    tiles.splice(6);
+    if (tiles.length > 1 && tiles.length % 2) tiles.pop(); // mosaico sempre com pares
+    const facts = [];
+    if (r.favExercise) facts.push({ em: '💪', title: 'Exercício favorito', text: r.favExercise.name });
+    if (r.topGroup && r.topGroup.name !== 'outros') facts.push({ em: '🎯', title: 'Mais treinado', text: r.topGroup.label });
+    const canvas = await drawShareCard({
+      kicker: `O ${name.toLowerCase()} de ${displayName()}`,
+      title: `${name} ${key.slice(0, 4)}`,
+      subtitle: r.goalHit ? 'Meta do mês cumprida! 🏆' : r.sessions ? `${r.sessions} ${r.sessions === 1 ? 'treino' : 'treinos'} este mês 💪` : 'Um mês para recarregar 🌱',
+      img: buttyMonthHero(r.monthIdx, r.level === 'goal' || r.level === 'great' ? 'face-laugh' : recapFace(r.level)),
+      c1: theme.c1, c2: theme.c2, deco: theme.deco,
+      tiles, facts, quote: opinion[0]
+    });
+    const res = await shareCanvas(canvas, `resumo-${key}.png`, `O meu ${name.toLowerCase()} de treinos 🦌💪`);
+    if (res === 'downloaded') toast('Imagem guardada! 📸');
+    else if (res === 'shared') popSuccess();
+  } catch {
+    toast('Não foi possível criar a imagem. Tenta outra vez.');
+  } finally {
+    btn.disabled = false; btn.textContent = label;
+  }
 }
 
 function openYearRecap(year, onFinish) {
