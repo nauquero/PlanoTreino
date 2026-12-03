@@ -3488,10 +3488,12 @@ function renderAdminStats(out, installs) {
       <div class="best-line"><span>PWA instalada e ainda ativa (${filters.days}d)</span><b>${installedActiveNow}/${installedTotal}</b></div>`;
   }
 
+  const normSearch = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
   function rowsHtml() {
-    const q = filters.q.trim().toLowerCase();
+    const q = normSearch(filters.q.trim());
     const filtered = accounts.filter((a) => {
-      if (q && !(a.name || '').toLowerCase().includes(q)) return false;
+      if (q && !normSearch(a.name).includes(q)) return false;
       if (filters.installedOnly && !a.installed_pwa) return false;
       if (filters.status === 'active' && !isActive(a)) return false;
       if (filters.status === 'inactive' && isActive(a)) return false;
