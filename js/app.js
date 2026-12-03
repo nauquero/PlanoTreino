@@ -3460,12 +3460,13 @@ const daysSince = (iso) => iso ? Math.floor((Date.now() - new Date(iso).getTime(
 const fmtTs = (iso) => iso ? new Date(iso).toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
 
 function renderAdminStats(out, installs) {
-  const line = (label, s, unit) => `<div class="best-line"><span>${esc(label)}</span>
-    <b>${s ? `${ptNum(s.avg, 1)} ${unit} <em>(${ptNum(s.min, 1)}–${ptNum(s.max, 1)} ${unit}, n=${s.count})</em>` : 'sem dados'}</b></div>`;
-  const counts = (obj) => Object.entries(obj || {}).map(([k, v]) => `<div class="best-line"><span>${esc(k)}</span><b>${v}</b></div>`).join('') || '<p class="footnote">Sem dados.</p>';
+  const stat = (label, value, sub) => `<div class="admin-stat"><span>${esc(label)}</span><b>${value}</b>${sub ? `<em>${sub}</em>` : ''}</div>`;
+  const row = (label, value) => `<div class="admin-row"><span>${esc(label)}</span><b>${value}</b></div>`;
+  const avgLine = (s, unit) => s ? `${ptNum(s.avg, 1)} ${unit} <em>(${ptNum(s.min, 1)}–${ptNum(s.max, 1)} ${unit}, n=${s.count})</em>` : 'sem dados';
+  const counts = (obj) => Object.entries(obj || {}).map(([k, v]) => row(k, v)).join('') || '<p class="footnote">Sem dados.</p>';
   const total = out.total_profiles || 0;
   const pct = (n) => total ? `${ptNum((n / total) * 100, 0)}%` : '—';
-  const usage = (label, n) => `<div class="best-line"><span>${esc(label)}</span><b>${pct(n)} <em>(${n ?? 0}/${total})</em></b></div>`;
+  const usage = (label, n) => row(label, `${pct(n)} <em>(${n ?? 0}/${total})</em>`);
   const months = Object.entries(out.signups_by_month || {}).sort(([a], [b]) => a.localeCompare(b));
   const conversion = installs != null && total ? `${ptNum((total / installs) * 100, 0)}%` : '—';
 
@@ -3483,9 +3484,9 @@ function renderAdminStats(out, installs) {
     const activeNow = accounts.filter(isActive).length;
     const installedTotal = accounts.filter((a) => a.installed_pwa).length;
     const installedActiveNow = accounts.filter(isInstalledActive).length;
-    return `<div class="best-line"><span>Ativas nos últimos ${filters.days} dias</span><b>${activeNow}/${total}</b></div>
-      <div class="best-line"><span>Instalaram a PWA no telemóvel</span><b>${installedTotal}/${total}</b></div>
-      <div class="best-line"><span>PWA instalada e ainda ativa (${filters.days}d)</span><b>${installedActiveNow}/${installedTotal}</b></div>`;
+    return stat(`Ativas (últimos ${filters.days}d)`, `${activeNow}/${total}`)
+      + stat('Instalaram a PWA', `${installedTotal}/${total}`)
+      + stat(`PWA instalada e ativa (${filters.days}d)`, `${installedActiveNow}/${installedTotal || 0}`);
   }
 
   const normSearch = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -3518,55 +3519,77 @@ function renderAdminStats(out, installs) {
     $('admin-accounts-body').innerHTML = rowsHtml();
   }
 
-  splashInner.innerHTML = `<div class="login-box rise admin-stats-box">
-    <div class="login-title">Estatísticas</div>
-    <div class="best-line"><span>Total de contas</span><b>${total}</b></div>
-    <div class="best-line"><span>Instalações da app (PWA)</span><b>${installs ?? '—'}</b></div>
-    <div class="best-line"><span>Instalação → conta criada</span><b>${conversion}</b></div>
-    <p class="footnote" style="margin-top:14px"><b>Atividade</b></p>
-    <label class="lf" style="margin-bottom:8px"><span>Janela de atividade</span>
-      <select id="admin-days">
-        <option value="7">Últimos 7 dias</option>
-        <option value="30" selected>Últimos 30 dias</option>
-        <option value="90">Últimos 90 dias</option>
-      </select>
-    </label>
-    <div id="admin-summary-dyn"></div>
-    <p class="footnote" style="margin-top:14px"><b>Treino</b></p>
-    <div class="best-line"><span>Treinos registados (total)</span><b>${out.total_workouts ?? 0}</b></div>
-    <div class="best-line"><span>Dias de treino marcados</span><b>${out.total_gym_days ?? 0}</b></div>
-    <p class="footnote" style="margin-top:14px"><b>Usa pelo menos 1 vez</b></p>
-    ${usage('Água', out.water_users)}
-    ${usage('Sono', out.sleep_users)}
-    ${usage('Humor', out.mood_users)}
-    ${usage('Refeições', out.meal_users)}
-    ${line('Idade média', summarizeNums(out.ages), 'anos')}
-    ${line('Peso médio', summarizeNums(out.weights), 'kg')}
-    ${line('Altura média', summarizeNums(out.heights), 'cm')}
-    <p class="footnote" style="margin-top:14px"><b>Género</b></p>
-    ${counts(out.genders)}
-    <p class="footnote" style="margin-top:14px"><b>Objetivo</b></p>
-    ${counts(out.focus)}
-    ${months.length ? `<p class="footnote" style="margin-top:14px"><b>Contas novas por mês</b></p>${months.map(([m, c]) => `<div class="best-line"><span>${esc(m)}</span><b>${c}</b></div>`).join('')}` : ''}
+  splashInner.innerHTML = `<div class="admin-dash rise">
+    <div class="admin-dash-head">
+      <h1>Estatísticas</h1>
+      <button type="button" class="link-btn rg-login" id="admin-back2">Voltar ao login</button>
+    </div>
 
-    <p class="footnote" style="margin-top:14px"><b>Contas (lista)</b></p>
-    <div class="admin-filters">
-      <input id="admin-q" type="search" placeholder="Procurar por nome…" autocomplete="off">
-      <div class="admin-filter-btns">
-        <button type="button" class="chip-btn active" data-status="all">Todas</button>
-        <button type="button" class="chip-btn" data-status="active">Ativas</button>
-        <button type="button" class="chip-btn" data-status="inactive">Inativas</button>
+    <div class="admin-grid">
+      ${stat('Total de contas', total)}
+      ${stat('Instalações da app (PWA)', installs ?? '—')}
+      ${stat('Instalação → conta criada', conversion)}
+      ${stat('Treinos registados (total)', out.total_workouts ?? 0)}
+      ${stat('Dias de treino marcados', out.total_gym_days ?? 0)}
+    </div>
+
+    <div class="admin-card admin-card-wide">
+      <div class="admin-card-head">
+        <h3>Atividade</h3>
+        <label class="admin-select"><span>Janela</span>
+          <select id="admin-days">
+            <option value="7">Últimos 7 dias</option>
+            <option value="30" selected>Últimos 30 dias</option>
+            <option value="90">Últimos 90 dias</option>
+          </select>
+        </label>
       </div>
-      <label class="admin-check"><input id="admin-installed-only" type="checkbox"> Só quem instalou a PWA</label>
-    </div>
-    <div class="admin-table-wrap">
-      <table class="admin-table">
-        <thead><tr><th>Nome</th><th>Criada</th><th>Vista por último</th><th>Streak</th><th>PWA</th></tr></thead>
-        <tbody id="admin-accounts-body"></tbody>
-      </table>
+      <div class="admin-grid admin-grid-sub" id="admin-summary-dyn"></div>
     </div>
 
-    <button type="button" class="link-btn rg-login" id="admin-back2">Voltar ao login</button>
+    <div class="admin-grid">
+      <div class="admin-card">
+        <h3>Usa pelo menos 1 vez</h3>
+        ${usage('Água', out.water_users)}
+        ${usage('Sono', out.sleep_users)}
+        ${usage('Humor', out.mood_users)}
+        ${usage('Refeições', out.meal_users)}
+      </div>
+      <div class="admin-card">
+        <h3>Perfil</h3>
+        ${row('Idade média', avgLine(summarizeNums(out.ages), 'anos'))}
+        ${row('Peso médio', avgLine(summarizeNums(out.weights), 'kg'))}
+        ${row('Altura média', avgLine(summarizeNums(out.heights), 'cm'))}
+      </div>
+      <div class="admin-card">
+        <h3>Género</h3>
+        ${counts(out.genders)}
+      </div>
+      <div class="admin-card">
+        <h3>Objetivo</h3>
+        ${counts(out.focus)}
+      </div>
+      ${months.length ? `<div class="admin-card"><h3>Contas novas por mês</h3>${months.map(([m, c]) => row(m, c)).join('')}</div>` : ''}
+    </div>
+
+    <div class="admin-card admin-card-wide">
+      <h3>Contas</h3>
+      <div class="admin-filters">
+        <input id="admin-q" type="search" placeholder="Procurar por nome…" autocomplete="off">
+        <div class="admin-filter-btns">
+          <button type="button" class="chip-btn active" data-status="all">Todas</button>
+          <button type="button" class="chip-btn" data-status="active">Ativas</button>
+          <button type="button" class="chip-btn" data-status="inactive">Inativas</button>
+        </div>
+        <label class="admin-check"><input id="admin-installed-only" type="checkbox"> Só quem instalou a PWA</label>
+      </div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Nome</th><th>Criada</th><th>Vista por último</th><th>Streak</th><th>PWA</th></tr></thead>
+          <tbody id="admin-accounts-body"></tbody>
+        </table>
+      </div>
+    </div>
   </div>`;
 
   renderDynamic();
