@@ -3210,9 +3210,9 @@ async function startSession(profile, pin) {
   $('avatar').className = `avatar ${user.tone}`;
   paintHeader();
   $('edition-pill').hidden = !isGaby();
-  const outdated = !isDemo && out.version !== 8;
+  const outdated = !isDemo && out.version !== 9;
   $('demo-banner').innerHTML = `${icon('alert', 16)}<span>${outdated
-    ? 'Há novidades! Falta atualizar a base de dados: corre o ficheiro supabase/atualizar-descanso.sql no Supabase.'
+    ? 'Há novidades! Falta atualizar a base de dados: corre o ficheiro supabase/atualizar-estatisticas-avancadas.sql no Supabase.'
     : 'Modo demo: os dados ficam só neste dispositivo. Liga o Supabase (ver README) para os guardar online.'}</span>`;
   $('demo-banner').hidden = !(isDemo || outdated);
   $('app').hidden = false;
@@ -3460,10 +3460,28 @@ function renderAdminStats(out, installs) {
   const line = (label, s, unit) => `<div class="best-line"><span>${esc(label)}</span>
     <b>${s ? `${ptNum(s.avg, 1)} ${unit} <em>(${ptNum(s.min, 1)}–${ptNum(s.max, 1)} ${unit}, n=${s.count})</em>` : 'sem dados'}</b></div>`;
   const counts = (obj) => Object.entries(obj || {}).map(([k, v]) => `<div class="best-line"><span>${esc(k)}</span><b>${v}</b></div>`).join('') || '<p class="footnote">Sem dados.</p>';
+  const total = out.total_profiles || 0;
+  const pct = (n) => total ? `${ptNum((n / total) * 100, 0)}%` : '—';
+  const usage = (label, n) => `<div class="best-line"><span>${esc(label)}</span><b>${pct(n)} <em>(${n ?? 0}/${total})</em></b></div>`;
+  const months = Object.entries(out.signups_by_month || {}).sort(([a], [b]) => a.localeCompare(b));
+  const conversion = installs != null && total ? `${ptNum((total / installs) * 100, 0)}%` : '—';
   splashInner.innerHTML = `<div class="login-box rise">
     <div class="login-title">Estatísticas</div>
-    <div class="best-line"><span>Total de contas</span><b>${out.total_profiles ?? 0}</b></div>
+    <div class="best-line"><span>Total de contas</span><b>${total}</b></div>
     <div class="best-line"><span>Instalações da app (PWA)</span><b>${installs ?? '—'}</b></div>
+    <div class="best-line"><span>Instalação → conta criada</span><b>${conversion}</b></div>
+    <p class="footnote" style="margin-top:14px"><b>Atividade</b></p>
+    <div class="best-line"><span>Ativas nos últimos 7 dias</span><b>${out.active_7d ?? '—'}/${total}</b></div>
+    <div class="best-line"><span>Ativas nos últimos 30 dias</span><b>${out.active_30d ?? '—'}/${total}</b></div>
+    ${line('Streak atual (média)', summarizeNums(out.streaks), 'dias')}
+    <p class="footnote" style="margin-top:14px"><b>Treino</b></p>
+    <div class="best-line"><span>Treinos registados (total)</span><b>${out.total_workouts ?? 0}</b></div>
+    <div class="best-line"><span>Dias de treino marcados</span><b>${out.total_gym_days ?? 0}</b></div>
+    <p class="footnote" style="margin-top:14px"><b>Usa pelo menos 1 vez</b></p>
+    ${usage('Água', out.water_users)}
+    ${usage('Sono', out.sleep_users)}
+    ${usage('Humor', out.mood_users)}
+    ${usage('Refeições', out.meal_users)}
     ${line('Idade média', summarizeNums(out.ages), 'anos')}
     ${line('Peso médio', summarizeNums(out.weights), 'kg')}
     ${line('Altura média', summarizeNums(out.heights), 'cm')}
@@ -3471,6 +3489,7 @@ function renderAdminStats(out, installs) {
     ${counts(out.genders)}
     <p class="footnote" style="margin-top:14px"><b>Objetivo</b></p>
     ${counts(out.focus)}
+    ${months.length ? `<p class="footnote" style="margin-top:14px"><b>Contas novas por mês</b></p>${months.map(([m, c]) => `<div class="best-line"><span>${esc(m)}</span><b>${c}</b></div>`).join('')}` : ''}
     <button type="button" class="link-btn rg-login" id="admin-back2">Voltar ao login</button>
   </div>`;
   $('admin-back2').addEventListener('click', showLogin);
