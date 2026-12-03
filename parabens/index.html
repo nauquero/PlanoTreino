@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parabéns! 🐱🎂</title>
+<meta name="theme-color" content="#bfe6d6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<header class="hero">
+  <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <p class="season">Temporada <span class="idade">26</span> · Episódio 1</p>
+  <h1><span class="the">The One Where</span><br><span id="nome" class="nome">Aniversariante</span><br><span class="the">Turns <span class="idade">26</span></span></h1>
+  <p class="sub" id="heroSub">Uma emissão especial, só para ti. 🐾</p>
+
+  <div id="countdown" class="countdown" aria-live="polite">
+    <div><b id="cd-d">--</b><span>dias</span></div>
+    <div><b id="cd-h">--</b><span>horas</span></div>
+    <div><b id="cd-m">--</b><span>min</span></div>
+    <div><b id="cd-s">--</b><span>seg</span></div>
+  </div>
+  <p id="cdLabel" class="cdlabel">até ao dia 18 de janeiro</p>
+
+  <button id="partyBtn" class="btn big">🎉 Dar início à festa</button>
+  <a href="#episodios" class="scroll" aria-label="Descer">↓</a>
+</header>
+
+<main>
+  <!-- EPISÓDIOS -->
+  <section id="episodios">
+    <h2>Próximos episódios <small>(spoilers do teu ano)</small></h2>
+    <div class="eps">
+      <article class="card ep">
+        <span class="tag">Ep. 01</span>
+        <h3>The One With the Gym</h3>
+        <p>Começaste o ginásio e já ninguém te trava. Os pesos tremem. Os espelhos já te conhecem pelo nome.</p>
+        <span class="ico">💪</span>
+      </article>
+      <article class="card ep">
+        <span class="tag">Ep. 02</span>
+        <h3>The One With the New Job</h3>
+        <p>Marketing, e-commerce, campanhas com taxas de conversão absurdas. Previsão: <b>PIVOT!</b> (no bom sentido).</p>
+        <span class="ico">🛍️</span>
+      </article>
+      <article class="card ep">
+        <span class="tag">Ep. 03</span>
+        <h3>The One With the Cats</h3>
+        <p>As gatas mandam, tu obedeces. Ninguém comenta, ninguém discute, toda a gente aceita.</p>
+        <span class="ico">🐈</span>
+      </article>
+      <article class="card ep">
+        <span class="tag">Ep. 04</span>
+        <h3>The One Where She Isn't Sentimental</h3>
+        <p>Este site vai ser lido com uma sobrancelha levantada. Nós sabemos. Continuamos na mesma.</p>
+        <span class="ico">🙄</span>
+      </article>
+    </div>
+  </section>
+
+  <!-- CAPRICÓRNIO -->
+  <section id="capricornio" class="alt">
+    <h2>Capricórnio <span class="glyph">♑︎</span> <small>relatório técnico</small></h2>
+    <div class="card caprinho">
+      <p class="lead">Cabra-do-mar, trabalhadora, disciplinada e com um plano para tudo (incluindo os planos B, C e D).</p>
+      <div class="bars" id="bars">
+        <div class="bar" data-v="100"><label>Planeamento</label><div><i></i></div><em>100%</em></div>
+        <div class="bar" data-v="96"><label>Teimosia (construtiva)</label><div><i></i></div><em>96%</em></div>
+        <div class="bar" data-v="92"><label>Sentido de humor</label><div><i></i></div><em>92%</em></div>
+        <div class="bar" data-v="100"><label>Amor pelas gatas</label><div><i></i></div><em>∞</em></div>
+        <div class="bar" data-v="4"><label>Sentimentalismo</label><div><i></i></div><em>4%</em></div>
+      </div>
+      <p class="fine">* Valores 100% científicos, validados por ninguém.</p>
+    </div>
+  </section>
+
+  <!-- GATAS -->
+  <section id="gatas">
+    <h2>As verdadeiras estrelas <small>(faz festinhas)</small></h2>
+    <div id="cats" class="cats"></div>
+    <p class="petcount">Festinhas dadas: <b id="petCount">0</b></p>
+  </section>
+
+  <!-- GINÁSIO -->
+  <section id="treino" class="alt">
+    <h2>Treino de aniversário</h2>
+    <div class="card gym">
+      <p>Um ano novo pede uma série nova. Faz <b class="idade">26</b> repetições, uma por cada ano.</p>
+      <div class="ring" id="ring">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="52" class="track"/>
+          <circle cx="60" cy="60" r="52" class="prog" id="prog"/>
+        </svg>
+        <div class="ringtxt"><b id="reps">0</b><span>/ <span class="idade">26</span></span></div>
+      </div>
+      <button id="repBtn" class="btn">+1 repetição 🏋️‍♀️</button>
+      <p id="gymMsg" class="gymmsg">Mexe-te, o bolo não se justifica sozinho.</p>
+    </div>
+  </section>
+
+  <!-- BISCOITO -->
+  <section id="sorte">
+    <h2>Previsões para o teu ano</h2>
+    <div class="card cookie">
+      <button id="cookieBtn" class="cookiebtn" aria-label="Abrir biscoito da sorte">
+        <span class="cookieemoji">🥠</span>
+      </button>
+      <p id="fortune" class="fortune">Toca no biscoito para abrires a tua sorte.</p>
+    </div>
+  </section>
+
+  <!-- COISAS PEQUENINAS -->
+  <section id="fofuras" class="alt">
+    <h2>Coisas pequeninas, giras e fofas <small>(a tua especialidade)</small></h2>
+    <div id="chips" class="chips"></div>
+    <p class="fine">Passa o rato / toca em cada uma.</p>
+  </section>
+
+  <!-- MENSAGEM -->
+  <section id="mensagem">
+    <div class="card letter">
+      <h2>Mensagem final</h2>
+      <p>Sabemos que não és de lamechices, por isso vai direto ao assunto:</p>
+      <p class="bigmsg">Parabéns! 🎂<br>És boa pessoa, és fixe, és divertida. Ponto.</p>
+      <p>E agora, a parte que vais fingir que não leste: <span class="secret" id="secret" tabindex="0">toca aqui</span>.</p>
+      <p id="secretMsg" class="secretmsg" hidden>Estamos muito contentes por te ter por perto, e esperamos que este ano te traga tudo o que mereces (ginásio, emprego novo e muitos miminhos das gatas). 💚💙</p>
+      <p class="sig">— <span id="remetente">A tua amiga</span></p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <p>Feito com 💚 e 💙 · No dia 18 de janeiro há bolo.</p>
+</footer>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
