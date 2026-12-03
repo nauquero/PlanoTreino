@@ -44,7 +44,7 @@ async function rpc(fn, args) {
 const remote = {
   login: (number, pin) => rpc('login_user', { p_number: number, p_pin: pin }),
   register: (username, password, code, profile, measurement) => rpc('register_user', { p_username: username, p_password: password, p_code: code, p_profile: profile, p_measurement: measurement }),
-  getData: (profile, pin) => rpc('get_data', { p_profile: profile, p_pin: pin }),
+  getData: (profile, pin, standalone) => rpc('get_data', { p_profile: profile, p_pin: pin, p_standalone: !!standalone }),
   addMeasurement: (profile, pin, entry) => rpc('add_measurement', { p_profile: profile, p_pin: pin, p_entry: entry }),
   deleteMeasurement: (profile, pin, date) => rpc('delete_measurement', { p_profile: profile, p_pin: pin, p_date: date }),
   addLog: (profile, pin, entry) => rpc('add_log', { p_profile: profile, p_pin: pin, p_entry: entry }),

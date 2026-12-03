@@ -114,7 +114,7 @@ const goalFor = (key) => state.data.goals.get(key) || null;
 const daysInMonth = (key) => { const [y, m] = key.split('-').map(Number); return new Date(y, m, 0).getDate(); };
 
 async function refreshData() {
-  applyData(await api.getData(uid(), state.pin));
+  applyData(await api.getData(uid(), state.pin, isStandaloneApp()));
 }
 
 // ---------- exercícios (planeados + personalizados) ----------
@@ -3195,7 +3195,7 @@ function showRegister(inviteCode = '') {
 
 async function startSession(profile, pin) {
   const user = { id: profile.id, name: profile.name, focus: profile.focus || 'saude', cardio: profile.cardio || 'bicicleta', tone: toneFor(profile.name) };
-  const out = await api.getData(user.id, pin);
+  const out = await api.getData(user.id, pin, isStandaloneApp());
   state.user = user;
   state.main = user.focus === 'emagrecimento' ? await loadMain() : null;
   state.pin = pin;
@@ -3210,9 +3210,9 @@ async function startSession(profile, pin) {
   $('avatar').className = `avatar ${user.tone}`;
   paintHeader();
   $('edition-pill').hidden = !isGaby();
-  const outdated = !isDemo && out.version !== 9;
+  const outdated = !isDemo && out.version !== 10;
   $('demo-banner').innerHTML = `${icon('alert', 16)}<span>${outdated
-    ? 'Há novidades! Falta atualizar a base de dados: corre o ficheiro supabase/atualizar-estatisticas-avancadas.sql no Supabase.'
+    ? 'Há novidades! Falta atualizar a base de dados: corre o ficheiro supabase/atualizar-pwa-ativas.sql no Supabase.'
     : 'Modo demo: os dados ficam só neste dispositivo. Liga o Supabase (ver README) para os guardar online.'}</span>`;
   $('demo-banner').hidden = !(isDemo || outdated);
   $('app').hidden = false;
@@ -3456,6 +3456,9 @@ function showAdminStats() {
   });
 }
 
+const daysSince = (iso) => iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null;
+const fmtTs = (iso) => iso ? new Date(iso).toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
+
 function renderAdminStats(out, installs) {
   const line = (label, s, unit) => `<div class="best-line"><span>${esc(label)}</span>
     <b>${s ? `${ptNum(s.avg, 1)} ${unit} <em>(${ptNum(s.min, 1)}–${ptNum(s.max, 1)} ${unit}, n=${s.count})</em>` : 'sem dados'}</b></div>`;
@@ -3465,15 +3468,68 @@ function renderAdminStats(out, installs) {
   const usage = (label, n) => `<div class="best-line"><span>${esc(label)}</span><b>${pct(n)} <em>(${n ?? 0}/${total})</em></b></div>`;
   const months = Object.entries(out.signups_by_month || {}).sort(([a], [b]) => a.localeCompare(b));
   const conversion = installs != null && total ? `${ptNum((total / installs) * 100, 0)}%` : '—';
-  splashInner.innerHTML = `<div class="login-box rise">
+
+  const accounts = (out.accounts || []).map((a) => ({
+    ...a,
+    inactiveDays: daysSince(a.last_seen),
+    installedInactiveDays: daysSince(a.last_standalone_seen)
+  }));
+  const filters = { days: 30, status: 'all', installedOnly: false, q: '' };
+
+  const isActive = (a) => a.inactiveDays != null && a.inactiveDays <= filters.days;
+  const isInstalledActive = (a) => a.installed_pwa && a.installedInactiveDays != null && a.installedInactiveDays <= filters.days;
+
+  function summaryHtml() {
+    const activeNow = accounts.filter(isActive).length;
+    const installedTotal = accounts.filter((a) => a.installed_pwa).length;
+    const installedActiveNow = accounts.filter(isInstalledActive).length;
+    return `<div class="best-line"><span>Ativas nos últimos ${filters.days} dias</span><b>${activeNow}/${total}</b></div>
+      <div class="best-line"><span>Instalaram a PWA no telemóvel</span><b>${installedTotal}/${total}</b></div>
+      <div class="best-line"><span>PWA instalada e ainda ativa (${filters.days}d)</span><b>${installedActiveNow}/${installedTotal}</b></div>`;
+  }
+
+  function rowsHtml() {
+    const q = filters.q.trim().toLowerCase();
+    const filtered = accounts.filter((a) => {
+      if (q && !(a.name || '').toLowerCase().includes(q)) return false;
+      if (filters.installedOnly && !a.installed_pwa) return false;
+      if (filters.status === 'active' && !isActive(a)) return false;
+      if (filters.status === 'inactive' && isActive(a)) return false;
+      return true;
+    }).sort((x, y) => (y.last_seen || '').localeCompare(x.last_seen || ''));
+    if (!filtered.length) return `<tr><td colspan="5" class="footnote">Sem contas para estes filtros.</td></tr>`;
+    return filtered.map((a) => {
+      const inactiveTag = a.inactiveDays == null ? 'nunca abriu' : a.inactiveDays === 0 ? 'hoje' : `há ${a.inactiveDays}d`;
+      const pwaTag = !a.installed_pwa ? '—' : isInstalledActive(a) ? `✅ ativa (há ${a.installedInactiveDays}d)` : `⚠️ parou (há ${a.installedInactiveDays ?? '?'}d)`;
+      return `<tr class="${isActive(a) ? '' : 'admin-row-inactive'}">
+        <td>${esc(a.name || '—')}</td>
+        <td>${fmtTs(a.created_at)}</td>
+        <td>${fmtTs(a.last_seen)} <em>(${inactiveTag})</em></td>
+        <td>${a.streak ?? 0}</td>
+        <td>${pwaTag}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function renderDynamic() {
+    $('admin-summary-dyn').innerHTML = summaryHtml();
+    $('admin-accounts-body').innerHTML = rowsHtml();
+  }
+
+  splashInner.innerHTML = `<div class="login-box rise admin-stats-box">
     <div class="login-title">Estatísticas</div>
     <div class="best-line"><span>Total de contas</span><b>${total}</b></div>
     <div class="best-line"><span>Instalações da app (PWA)</span><b>${installs ?? '—'}</b></div>
     <div class="best-line"><span>Instalação → conta criada</span><b>${conversion}</b></div>
     <p class="footnote" style="margin-top:14px"><b>Atividade</b></p>
-    <div class="best-line"><span>Ativas nos últimos 7 dias</span><b>${out.active_7d ?? '—'}/${total}</b></div>
-    <div class="best-line"><span>Ativas nos últimos 30 dias</span><b>${out.active_30d ?? '—'}/${total}</b></div>
-    ${line('Streak atual (média)', summarizeNums(out.streaks), 'dias')}
+    <label class="lf" style="margin-bottom:8px"><span>Janela de atividade</span>
+      <select id="admin-days">
+        <option value="7">Últimos 7 dias</option>
+        <option value="30" selected>Últimos 30 dias</option>
+        <option value="90">Últimos 90 dias</option>
+      </select>
+    </label>
+    <div id="admin-summary-dyn"></div>
     <p class="footnote" style="margin-top:14px"><b>Treino</b></p>
     <div class="best-line"><span>Treinos registados (total)</span><b>${out.total_workouts ?? 0}</b></div>
     <div class="best-line"><span>Dias de treino marcados</span><b>${out.total_gym_days ?? 0}</b></div>
@@ -3490,7 +3546,37 @@ function renderAdminStats(out, installs) {
     <p class="footnote" style="margin-top:14px"><b>Objetivo</b></p>
     ${counts(out.focus)}
     ${months.length ? `<p class="footnote" style="margin-top:14px"><b>Contas novas por mês</b></p>${months.map(([m, c]) => `<div class="best-line"><span>${esc(m)}</span><b>${c}</b></div>`).join('')}` : ''}
+
+    <p class="footnote" style="margin-top:14px"><b>Contas (lista)</b></p>
+    <div class="admin-filters">
+      <input id="admin-q" type="search" placeholder="Procurar por nome…" autocomplete="off">
+      <div class="admin-filter-btns">
+        <button type="button" class="chip-btn active" data-status="all">Todas</button>
+        <button type="button" class="chip-btn" data-status="active">Ativas</button>
+        <button type="button" class="chip-btn" data-status="inactive">Inativas</button>
+      </div>
+      <label class="admin-check"><input id="admin-installed-only" type="checkbox"> Só quem instalou a PWA</label>
+    </div>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead><tr><th>Nome</th><th>Criada</th><th>Vista por último</th><th>Streak</th><th>PWA</th></tr></thead>
+        <tbody id="admin-accounts-body"></tbody>
+      </table>
+    </div>
+
     <button type="button" class="link-btn rg-login" id="admin-back2">Voltar ao login</button>
   </div>`;
+
+  renderDynamic();
   $('admin-back2').addEventListener('click', showLogin);
+  $('admin-days').addEventListener('change', (e) => { filters.days = Number(e.target.value); renderDynamic(); });
+  $('admin-q').addEventListener('input', (e) => { filters.q = e.target.value; renderDynamic(); });
+  $('admin-installed-only').addEventListener('change', (e) => { filters.installedOnly = e.target.checked; renderDynamic(); });
+  splashInner.querySelectorAll('.admin-filter-btns .chip-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      filters.status = btn.dataset.status;
+      splashInner.querySelectorAll('.admin-filter-btns .chip-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      renderDynamic();
+    });
+  });
 }
